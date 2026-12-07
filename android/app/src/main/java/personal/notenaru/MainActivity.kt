@@ -54,6 +54,26 @@ class MainActivity : ComponentActivity() {
             )
             MaterialTheme(colorScheme = colors) {
                 Surface(Modifier.fillMaxSize()) {
+                    var privacyVisible by remember { mutableStateOf(false) }
+                    var disclosureVisible by remember { mutableStateOf(false) }
+                    val openSetup = { disclosureVisible = true }
+                    if (disclosureVisible) AlertDialog(
+                        onDismissRequest = { disclosureVisible = false },
+                        title = { Text("접근성 사용 안내") },
+                        text = { Text(getString(R.string.accessibility_disclosure), Modifier.verticalScroll(rememberScrollState())) },
+                        confirmButton = { TextButton(onClick = {
+                            // Only this affirmative action opens permission setup. Android's toggle remains manual.
+                            disclosureVisible = false
+                            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                        }) { Text("동의하고 설정 열기") } },
+                        dismissButton = { TextButton(onClick = { disclosureVisible = false }) { Text("취소") } }
+                    )
+                    if (privacyVisible) AlertDialog(
+                        onDismissRequest = { privacyVisible = false },
+                        title = { Text("개인정보 처리방침 · 초안") },
+                        text = { Text(remember { assets.open("privacy-ko.txt").bufferedReader().use { it.readText() } }, Modifier.verticalScroll(rememberScrollState())) },
+                        confirmButton = { TextButton(onClick = { privacyVisible = false }) { Text("닫기") } }
+                    )
                     var address by remember { mutableStateOf("Wi-Fi를 연결하세요") }
                     var transfer by remember { mutableStateOf(Bridge.relay?.status()) }
                     var permission by remember { mutableStateOf(Bridge.connected) }
@@ -100,15 +120,15 @@ class MainActivity : ComponentActivity() {
                             if (permission) {
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                     Text("삼성노트 삽입 기능 켜짐", style = MaterialTheme.typography.titleMedium)
-                                    TextButton(onClick = { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }) {
+                                    TextButton(onClick = openSetup) {
                                         Text("삽입 설정")
                                     }
                                 }
                             } else Card(colors = CardDefaults.cardColors(containerColor = colors.surfaceVariant)) {
                                 Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                     Text("접근성 설정이 필요해요", style = MaterialTheme.typography.titleMedium)
-                                    Text("설치한 앱 → NoteNaru 삽입 → 사용을 켜세요. 받은 파일은 유지됩니다.")
-                                    OutlinedButton(onClick = { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }) {
+                                    Text(getString(R.string.accessibility_disclosure))
+                                    OutlinedButton(onClick = openSetup) {
                                         Text("삽입 기능 켜기")
                                     }
                                 }
@@ -152,7 +172,7 @@ class MainActivity : ComponentActivity() {
                         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(if (wide) 36.dp else 24.dp), verticalArrangement = Arrangement.spacedBy(32.dp)) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                 Text("NoteNaru", style = MaterialTheme.typography.titleLarge, color = colors.primary)
-                                Text("이 갤탭", style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant)
+                                TextButton(onClick = { privacyVisible = true }) { Text("개인정보 처리방침") }
                             }
                             if (wide) Row(horizontalArrangement = Arrangement.spacedBy(36.dp)) {
                                 Box(Modifier.width(300.dp)) { connection() }

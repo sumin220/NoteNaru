@@ -30,3 +30,8 @@ local.properties
 # Machine-specific diagnostic helpers; never part of the public application.
 /scripts/device-snapshot.py
 /scripts/diagnose-lan.swift
+
+# Permanent private release keys, reports and temporary tooling (never cache-clean).
+/.release-private/
+
+__pycache__/
