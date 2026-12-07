@@ -1,0 +1,34 @@
+[package]
+name = "notenaru-core"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Local encrypted file transfer and pairing core for NoteNaru"
+repository = "https://github.com/sumin220/NoteNaru"
+
+[lib]
+crate-type = ["cdylib", "staticlib", "rlib"]
+
+[[bin]]
+name = "uniffi-bindgen"
+path = "src/bindgen.rs"
+required-features = ["cli"]
+
+[features]
+default = ["cli"]
+cli = ["uniffi/cli"]
+
+[dependencies]
+uniffi = { version = "0.29" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+aes-gcm = "0.10"
+rand = "0.8"
+hex = "0.4"
+base64 = "0.22"
+thiserror = "2"
+spake2 = "0.4"
+
+[dev-dependencies]
+tempfile = "3"

@@ -1,0 +1,115 @@
+import SwiftUI
+import AppKit
+import UniformTypeIdentifiers
+
+@main
+struct NoteNaruApp: App {
+    @State private var model = TransferModel()
+    init() {
+        // Optional initial provisioning for local device development. Never receives files.
+        let args = CommandLine.arguments
+        if args.count == 3 && args[1] == "--configure-pairing" {
+            let key = String(data: FileHandle.standardInput.readDataToEndOfFile(), encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            guard key.count == 64, key.allSatisfy({ $0.isHexDigit }) else {
+                FileHandle.standardError.write(Data("Invalid pairing key\n".utf8)); exit(2)
+            }
+            do {
+                try PairingStore.save(key)
+                UserDefaults.standard.set(args[2], forKey: "tabletAddress")
+                print("Initial pairing stored in Keychain")
+                exit(0)
+            } catch {
+                FileHandle.standardError.write(Data("Keychain setup failed: \(error)\n".utf8)); exit(3)
+            }
+        }
+    }
+    var body: some Scene {
+        WindowGroup("NoteNaru") { TransferView(model: model) }.defaultSize(width: 460, height: 620).windowResizability(.contentSize)
+        MenuBarExtra("NoteNaru", systemImage: "paperplane") { TransferView(model: model) }.menuBarExtraStyle(.window)
+    }
+}
+struct TransferView: View {
+    @Bindable var model: TransferModel
+    var body: some View {
+        VStack(alignment: .leading, spacing: 22) {
+            HStack {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("NoteNaru").font(.title.bold())
+                    Text("맥의 자료를, 쓰던 노트에.").foregroundStyle(.secondary)
+                }
+                Spacer()
+                Image(systemName: "paperplane.fill").font(.title).foregroundStyle(.tint)
+            }
+            HStack {
+                Label(model.connected ? "태블릿 연결됨" : "태블릿 연결 대기", systemImage: model.connected ? "checkmark.circle.fill" : "wifi")
+                    .foregroundStyle(model.connected ? .green : .secondary)
+                Spacer()
+                Button("연결 설정") { model.showConnection = true }.buttonStyle(.link)
+            }.font(.subheadline)
+            VStack(spacing: 14) {
+                if let preview = model.preview {
+                    Image(nsImage: preview).resizable().scaledToFit().frame(height: 168).accessibilityLabel("선택 파일 미리보기")
+                } else {
+                    Image(systemName: "doc.badge.plus").font(.system(size: 44, weight: .light)).foregroundStyle(.secondary).frame(height: 120)
+                }
+                if let file = model.file {
+                    Text(file.lastPathComponent).font(.headline).lineLimit(2)
+                    Text(model.kind).foregroundStyle(.secondary)
+                } else { Text("사진 한 장 또는 원본 PDF").font(.headline); Text("여기로 파일을 놓아도 됩니다").foregroundStyle(.secondary) }
+                Button(model.file == nil ? "파일 선택…" : "다른 파일 선택…") { model.selectFile() }.disabled(model.busy)
+            }.frame(maxWidth: .infinity).padding(20).background(.quaternary.opacity(0.4), in: RoundedRectangle(cornerRadius: 14))
+                .onDrop(of: [.fileURL], isTargeted: nil) { providers in
+                    guard let provider = providers.first, !model.busy else { return false }
+                    _ = provider.loadObject(ofClass: URL.self) { url, _ in if let url { Task { @MainActor in model.select(url) } } }
+                    return true
+                }
+            VStack(alignment: .leading, spacing: 10) {
+                if model.busy {
+                    ProgressView(value: Double(model.sentBytes), total: Double(max(1, model.totalBytes)))
+                    Text("\(model.totalBytes == 0 ? 0 : Int(100 * model.sentBytes / model.totalBytes))% · \(model.sentBytes) / \(model.totalBytes) bytes").font(.caption).monospacedDigit()
+                }
+                Label(model.status, systemImage: model.failure ? "exclamationmark.circle" : "info.circle")
+                    .id(model.status).transition(.opacity)
+                    .font(.subheadline).foregroundStyle(model.failure ? .orange : .secondary).fixedSize(horizontal: false, vertical: true)
+                if model.canResolve {
+                    Text("삽입을 시도했다면 노트의 실제 결과부터 확인하세요. 해제는 삽입을 취소하거나 되돌리지 않습니다.").font(.caption)
+                    Button("결과 확인 · 이전 전송 해제") { Task { await model.resolve() } }.disabled(model.busy)
+                }
+                Button { Task { await model.send() } } label: { Text(model.canResolve ? "이전 전송 해제 후 보내기" : model.failure ? "전송 재시도" : "태블릿으로 보내기").frame(maxWidth: .infinity) }
+                    .buttonStyle(.borderedProminent).controlSize(.large)
+                    .disabled(model.file == nil || model.busy || model.address.isEmpty || model.pairingKey.count != 64 || !model.sentID.isEmpty || model.canResolve)
+            }
+            Text("같은 Wi-Fi · 직접 암호화 전송\n사진은 현재 쪽에, PDF는 삼성노트 기본 가져오기 위치에 추가합니다.")
+                .font(.caption).foregroundStyle(.secondary)
+        }.padding(28).frame(width: 460)
+            .animation(.easeInOut(duration: 0.18), value: model.status)
+            .animation(.easeInOut(duration: 0.18), value: model.busy)
+            .sheet(isPresented: $model.showConnection) { ConnectionView(model: model) }
+            .task { while !Task.isCancelled { await model.refresh(); try? await Task.sleep(for: .seconds(2)) } }
+    }
+}
+struct ConnectionView: View {
+    @Bindable var model: TransferModel
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            Text("태블릿 연결").font(.title2.bold())
+            Text("태블릿 NoteNaru에서 ‘연결 코드 만들기’를 누른 뒤 주소와 8자리 코드를 입력하세요. 다음부터는 자동으로 연결됩니다.")
+            TextField("예: 192.168.1.10:8733", text: $model.address)
+            Text("연결 코드").font(.subheadline.weight(.medium))
+            PairingCodeField(code: $model.pairingCode)
+            Text("영문 대문자와 숫자 8자리 · 전체 붙여넣기 가능").font(.caption).foregroundStyle(.secondary)
+            if model.pairingKey.count == 64 {
+                Text("같은 태블릿의 주소만 바뀌었다면 코드는 비워 두세요.").font(.caption).foregroundStyle(.secondary)
+            }
+            if !model.connectionMessage.isEmpty {
+                Text(model.connectionMessage).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+            HStack {
+                Button("닫기") { model.showConnection = false }.disabled(model.busy)
+                Spacer()
+                if model.busy { ProgressView().controlSize(.small) }
+                Button("연결") { Task { await model.saveConnection() } }.buttonStyle(.borderedProminent).disabled(model.busy)
+            }
+        }.textFieldStyle(.roundedBorder).padding(24).frame(width: 420)
+    }
+}

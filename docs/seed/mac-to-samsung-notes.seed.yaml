@@ -1,0 +1,179 @@
+goal: 본인의 맥북에서 무선으로 보낸 사진과 원본 PDF를 갤럭시 탭 S9 FE Wi-Fi(SM-X510)의 현재 편집 중인 기존 삼성노트에 자연스러운 한 번의 삽입 조작으로 추가하는
+  개인용 첫 버전을 완성한다.
+task_type: code
+brownfield_context:
+  project_type: greenfield
+  context_references: []
+  existing_patterns: []
+  existing_dependencies: []
+constraints:
+- 사진과 원본 PDF를 맥북에서 갤탭으로 무선 전송한다. USB·ADB 진단 실험만으로 제품 전송 흐름의 완료를 판단하지 않는다.
+- 첫 검증에 사진과 원본 PDF를 모두 포함한다.
+- 대상은 현재 필기 중인 기존 삼성노트이며, 전송 후 파일을 수동으로 다시 가져오거나 노트·파일을 다시 선택하는 흐름으로 대체하지 않는다.
+- 한 번 누르기의 측정 구간은 파일 수신과 삽입 준비가 완료된 상태부터 대상 기존 노트에 삽입이 완료될 때까지다. 이 구간에서 사용자의 갤탭 삽입 탭은 정확히 1회, 그 밖의 필수
+  사용자 조작은 0회이며 노트·파일 재선택이 없어야 한다. 초기 설치·권한 설정과 맥의 파일 선택·전송 조작은 측정 구간 밖이며 자동화가 내부적으로 수행하는 클릭은 사용자 조작으로
+  세지 않는다.
+- 사진은 반드시 현재 보고 있는 쪽에 표시되어야 한다. 정확한 펜촉 좌표까지 요구하지 않는다.
+- PDF는 현재 쪽 바로 뒤에 원래 페이지 순서대로 삽입하고 기존 후속 페이지를 뒤로 미는 방식을 우선한다. 위치 제어가 기술적으로 어려우면 문서 맨 뒤 추가를 포함해 가장 구현하기
+  쉬운 방식을 허용한다.
+- 가능하면 PDF 삽입 위치를 현재 쪽 바로 뒤 또는 문서 맨 뒤 중 선택할 수 있도록 한다. 이 선택 기능은 선호 사항이며 필수 완료 조건이 아니다.
+- 기존 필기의 가독성 보존을 우선하되 기술적으로 해결하기 어려우면 첫 버전에서 PDF 삽입에 따른 표시 변화를 허용한다.
+- 본인 맥북과 SM-X510에서 개인용으로 먼저 검증하며, 이후 공개 배포와 완전 자동 삽입으로 발전시키는 방향을 따른다.
+- 기존 본문·이미지·손글씨·기존 페이지 내용을 삭제·덮어쓰기·재작성하지 않고 추가한다. PDF 삽입으로 기존 페이지 번호가 밀리거나 허용된 배경·색상 표시 변화가 생기는 것은 기존
+  콘텐츠 변경과 구분한다. 삼성노트의 정상적인 저장 형식 갱신을 금지하는 뜻이 아니라 기존 콘텐츠의 내용·값·선획을 보존한다는 뜻이다.
+- 실제 Mac과 SM-X510에서 사진과 원본 PDF 각각의 제품 흐름을 검증한다. 수신 준비 완료와 삽입 완료, 사용자 조작 횟수, 대상 노트·현재 쪽, 기존 내용 보존을 전후 화면과
+  조작 기록 또는 동등한 연속 화면 기록으로 확인한다. 실제 사용자가 해당 흐름을 수행하고 자연스럽게 완료됐는지와 그 관찰 근거를 검증 결과에 기록한다. 사진은 노트 중간의 현재 쪽을
+  식별할 수 있는 시험 내용으로 검증하고 PDF는 원본 페이지 순서와 적용된 위치·표시 대안을 기록한다.
+- PDF 위치 또는 가독성 대안을 사용하면 확인된 기술적 이유와 실제 삽입 위치·표시 결과를 검증 기록에 명시한다. 사진의 현재 쪽 표시와 모든 기존 콘텐츠 보존은 이 대안으로 완화할
+  수 없다.
+acceptance_criteria:
+- description: 실제 맥북에서 무선으로 보낸 사진이 갤탭의 현재 편집 중인 동일한 기존 삼성노트에서 삽입을 누르기 직전에 보고 있던 쪽에 표시된다. 수신 준비 완료부터 삽입
+    완료까지 사용자는 갤탭의 삽입 탭 정확히 1회로 완료하고 추가 필수 조작이나 노트·파일 재선택이 없으며, 기존 본문·이미지·손글씨·페이지 내용은 삭제·덮어쓰기·재작성 없이 보존된다.
+    실제 사용자의 자연스러움 평가와 관찰 근거가 기록된다.
+  semantic_ac_key: ac_e846b637886b4e23
+  verify_exemption_reason: 실제 Mac과 SM-X510에서 전송부터 현재 쪽 표시까지 관찰하고 조작 흐름의 자연스러움을 판단해야 한다. 사용자 체감 UX를 포함한
+    이 결과 전체를 셸 명령만으로 판정할 수 없다.
+- description: 실제 맥북에서 무선으로 보낸 원본 PDF가 갤탭의 현재 편집 중인 동일한 기존 삼성노트에 추가된다. 수신 준비 완료부터 삽입 완료까지 사용자는 갤탭의 삽입
+    탭 정확히 1회로 완료하고 추가 필수 조작이나 노트·파일 재선택이 없으며, 기존 본문·이미지·손글씨·페이지 내용은 삭제·덮어쓰기·재작성 없이 보존된다. PDF는 현재 쪽 바로
+    뒤에 원래 페이지 순서대로 삽입하고 기존 후속 페이지를 뒤로 미는 동작을 우선하되 위치 제어가 기술적으로 어려우면 맨 뒤 추가 등 가장 구현하기 쉬운 방식을 허용한다. 기존 필기의
+    가독성을 우선 보존하되 기술적으로 해결하기 어려우면 첫 버전의 표시 변화를 허용한다. 이 표시 예외는 기존 콘텐츠의 삭제·재작성을 허용하지 않는다. 적용한 대안의 기술적 이유·실제
+    위치·페이지 순서·표시 결과와 실제 사용자의 자연스러움 평가 및 관찰 근거가 기록된다.
+  semantic_ac_key: ac_e45982c32ae16dde
+  verify_exemption_reason: 실제 기기의 PDF 삽입 결과, 기존 필기의 가독성, 조작 흐름의 자연스러움을 함께 확인해야 하며 조건부 예외의 기술적 타당성도 검토해야
+    한다. 이 결과 전체를 셸 명령만으로 판정할 수 없다.
+ontology_schema:
+  name: 현재 삼성노트로의 Mac 파일 삽입
+  description: 맥북에서 무선으로 보낸 사진과 원본 PDF가 갤탭의 현재 노트에 추가되는 과정과 파일별 위치 정책, 사용자 조작, 기존 필기의 표시 상태를 나타낸다.
+  fields:
+  - name: source_device
+    type: string
+    description: 파일을 보내는 사용자의 실제 맥북 참조.
+    required: true
+  - name: target_device
+    type: string
+    description: 파일을 삽입하는 실제 갤럭시 탭 S9 FE Wi-Fi(SM-X510) 참조.
+    required: true
+  - name: file_type
+    type: string
+    description: photo 또는 pdf. 이 값으로 PDF 전용 상태의 적용 여부를 구분한다.
+    required: true
+  - name: transfer_mode
+    type: string
+    description: wireless, usb_adb, other 중 실제 전송 경로. 제품 완료는 wireless만 인정하며 usb_adb는 진단 기록이다.
+    required: true
+  - name: current_note_reference
+    type: string
+    description: 삽입 탭 직전 편집 중인 기존 노트의 관찰 가능한 참조. 시험 노트의 제목과 고유 내용 표식 등으로 식별하며 비공개 DB·내부 UUID 추출을 요구하지
+      않는다.
+    required: true
+  - name: current_page_reference
+    type: string
+    description: 삽입 탭 직전에 보고 있던 쪽의 번호 또는 고유 내용 표식·관찰 근거. 스크롤형 노트는 보이던 영역을 식별할 수 있는 근거로 기록한다.
+    required: true
+  - name: destination_note_reference
+    type: string
+    description: 실제 삽입 결과가 있는 노트 참조. current_note_reference와 동일한 기존 노트여야 한다.
+    required: true
+  - name: destination_page_reference
+    type: string
+    description: 사진이 실제 표시된 쪽 또는 PDF 첫 페이지의 실제 삽입 위치를 식별하는 관찰 근거.
+    required: true
+  - name: insertion_location
+    type: string
+    description: current_page, after_current_page, document_end, other 중 실제 위치. 사진은 current_page가 필수이며
+      PDF는 합의한 우선순위와 대안을 따른다.
+    required: true
+  - name: insertion_completed
+    type: boolean
+    description: 대상 기존 노트에 삽입 결과가 실제로 확인되었는지. 완료 판정값은 true.
+    required: true
+  - name: pdf_page_sequence
+    type: array
+    description: 노트에 삽입된 PDF의 원본 쪽 번호를 실제 표시 순서대로 기록한 정수 배열. PDF는 원본 순서 보존을 확인하며 사진은 빈 배열로 not_applicable을
+      나타낸다.
+    required: true
+  - name: tablet_insert_tap_count
+    type: integer
+    description: 수신 준비 완료부터 삽입 완료까지 사용자의 갤탭 삽입 탭 횟수. 완료 판정값은 정확히 1.
+    required: true
+  - name: tablet_other_required_action_count
+    type: integer
+    description: 같은 측정 구간에서 삽입을 완료하기 위해 필요한 추가 사용자 조작 횟수. 완료 판정값은 0.
+    required: true
+  - name: note_reselected
+    type: boolean
+    description: 같은 구간에서 사용자가 대상 노트를 다시 선택했는지. 완료 판정값은 false.
+    required: true
+  - name: file_reselected
+    type: boolean
+    description: 같은 구간에서 사용자가 수신 파일을 다시 선택했는지. 완료 판정값은 false.
+    required: true
+  - name: existing_content_preserved
+    type: boolean
+    description: 기존 본문·이미지·손글씨·기존 페이지 내용이 삭제·덮어쓰기·재작성 없이 보존되었는지. 항상 true여야 하며 PDF 표시 예외로 완화할 수 없다.
+    required: true
+  - name: handwriting_readability
+    type: string
+    description: preserved, display_changed, not_applicable 중 PDF 삽입 전후의 기존 필기 가독성. 사진에는 not_applicable을
+      사용하고 PDF의 display_changed는 합의된 기술적 대안에 한해 허용한다.
+    required: true
+  - name: pdf_position_fallback_status
+    type: string
+    description: not_used, used, not_applicable 중 PDF 위치 대안의 적용 상태. 사진은 not_applicable.
+    required: true
+  - name: pdf_display_fallback_status
+    type: string
+    description: not_used, used, not_applicable 중 PDF 가독성·표시 대안의 적용 상태. 사진은 not_applicable이며 used도 기존
+      데이터 변경을 허용하지 않는다.
+    required: true
+  - name: fallback_reason
+    type: string
+    description: PDF 대안을 적용한 확인된 기술적 이유와 검증 근거. 대안을 적용하지 않았거나 사진이면 not_applicable.
+    required: true
+  - name: naturalness_assessment
+    type: string
+    description: acceptable, needs_revision, not_assessed 중 실제 사용자의 실기기 삽입 흐름 평가. 완료 시 acceptable과 그 관찰
+      근거를 기록한다.
+    required: true
+  - name: naturalness_evidence
+    type: string
+    description: 실제 사용자가 흐름을 수행한 뒤 남긴 자연스러움 평가 및 끊김·추가 수동 작업 여부의 관찰 근거.
+    required: true
+  - name: verification_evidence
+    type: array
+    description: 노트·현재 쪽·PDF 순서·기존 내용 보존의 전후 화면과 전체 사용자 조작 기록을 연결하는 증거 경로의 문자열 배열.
+    required: true
+evaluation_principles:
+- name: 실제 사용 흐름의 완결성
+  description: 사진과 원본 PDF 각각 실제 Mac→SM-X510 무선 전송부터 기존 노트 삽입 완료까지 검증한다. USB·ADB 실험만으로 제품 완료를 판단하지 않는다.
+  weight: 0.35
+- name: 조작의 자연스러움
+  description: 수신 준비 완료부터 삽입 완료까지 사용자 삽입 탭 정확히 1회, 추가 필수 사용자 조작 0회, 노트·파일 재선택 없음을 관찰한다. 실제 사용자가 흐름을 수행하고
+    자연스럽게 완료되었는지와 관찰 근거를 검증 결과에 기록한다.
+  weight: 0.25
+- name: 위치 정책 준수
+  description: 사진은 삽입 탭 직전 보던 현재 쪽에 표시되는 것이 필수다. PDF는 현재 쪽 바로 뒤의 원본 순서 삽입을 우선하며 기술적으로 어려우면 맨 뒤 추가 등의 허용
+    대안을 인정한다. PDF 위치 선택 기능은 선호 사항이다.
+  weight: 0.25
+- name: 기존 필기의 가독성
+  description: 기존 본문·이미지·손글씨·페이지 내용 보존은 항상 필수다. PDF 삽입 후 필기가 계속 읽히는 결과를 우선하되 기술적 어려움이 확인된 경우 첫 버전의 표시
+    변화는 허용하고 근거를 기록한다. 표시 예외로 데이터 삭제·재작성을 정당화할 수 없다.
+  weight: 0.15
+exit_conditions:
+- name: 개인용 첫 버전 완료
+  description: 본인의 Mac과 SM-X510에서 합의한 사진·PDF 삽입 결과가 모두 확인되면 첫 버전 실행을 완료한다.
+  criteria: 사진과 원본 PDF의 실제 제품 무선 전송 및 두 수용 기준을 충족한다. 사진의 현재 쪽 표시, 동일 기존 노트, 기존 콘텐츠 보존, 정의된 한 번 누르기 구간의
+    조작 수·재선택 여부와 실제 사용자의 자연스러움 평가를 확인한다. PDF 위치·가독성은 합의된 우선순위 및 기술적 근거가 기록된 대안을 따른다. 공개 배포와 완전 자동화의 완성은
+    이번 종료 조건에 포함하지 않는다.
+metadata:
+  seed_id: seed_9b0339722a20
+  version: 1.0.1
+  created_at: '2026-12-06T05:17:40.254096Z'
+  ambiguity_score: 0.066
+  gate_forced: false
+  interview_id: interview_20261206_042434
+  parent_seed_id: null
+  generation_mode: normal
+  degraded: false
+  unresolved_slots: []
+  recovery_reason: null
