@@ -77,11 +77,30 @@ class InsertService : AccessibilityService() {
         if (overlay != null && overlayId == t.id && overlayDark == dark) return
         overlayDark = dark
         hide()
-        val layout = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(16, 12, 16, 12); setBackgroundColor(if (dark) 0xF0222933.toInt() else 0xF0F4F5F8.toInt()) }
+        fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
+        val layout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(12), dp(16), dp(12))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(if (dark) 0xFF1C2230.toInt() else 0xFFFFFFFF.toInt())
+                cornerRadius = dp(16).toFloat()
+                setStroke(dp(1), if (dark) 0xFF525D72.toInt() else 0xFFD8DFED.toInt())
+            }
+            elevation = dp(6).toFloat()
+        }
         val pdf = t.kind == "pdf"
-        layout.addView(TextView(this).apply { text = if (pdf) "PDF · 기본 가져오기 위치\n배경 표시가 바뀔 수 있음" else "사진 · 현재 보고 있는 쪽"; setTextColor(if (dark) 0xFFFFFFFF.toInt() else 0xFF17202A.toInt()); textSize = 12f })
-        layout.addView(Button(this).apply { setTextColor(if (dark) 0xFFFFFFFF.toInt() else 0xFF17202A.toInt()); backgroundTintList = android.content.res.ColorStateList.valueOf(if (dark) 0xFF3A4655.toInt() else 0xFFE1E7EF.toInt()); text = if (pdf) "PDF 삽입" else "사진 삽입"; contentDescription = "NoteNaru 받은 파일 삽입"; setOnClickListener { begin() } })
-        manager.addView(layout, WindowManager.LayoutParams(-2, -2, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL, PixelFormat.TRANSLUCENT).apply { gravity = Gravity.END or Gravity.CENTER_VERTICAL })
+        layout.addView(TextView(this).apply {
+            text = receivedFileLabel(t.name, t.kind)
+            setTextColor(if (dark) 0xFFFFFFFF.toInt() else 0xFF17202A.toInt())
+            textSize = 14f
+            maxLines = 1
+            maxWidth = dp(260)
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+        })
+        layout.addView(TextView(this).apply { text = if (pdf) "PDF · 기본 가져오기 위치\n배경 표시가 바뀔 수 있음" else "사진 · 현재 보고 있는 쪽"; setTextColor(if (dark) 0xFFFFFFFF.toInt() else 0xFF17202A.toInt()); textSize = 14f })
+        layout.addView(Button(this).apply { setTextColor(0xFFFFFFFF.toInt()); backgroundTintList = android.content.res.ColorStateList.valueOf(0xFF2D5BDB.toInt()); minHeight = dp(48); textSize = 16f; text = if (pdf) "PDF 삽입" else "사진 삽입"; contentDescription = "NoteNaru 받은 파일 삽입"; setOnClickListener { begin() } })
+        manager.addView(layout, WindowManager.LayoutParams(-2, -2, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL, PixelFormat.TRANSLUCENT).apply { gravity = Gravity.END or Gravity.CENTER_VERTICAL; x = dp(24) })
         overlay = layout; overlayId = t.id
         // The insertion action must be visible even when background animation
         // frames are paused or a service has just reconnected.
