@@ -18,6 +18,7 @@ final class TransferModel {
     var transferID = UUID().uuidString
     var sentID = ""
     var showConnection = false
+    var showFilePicker = false
     var failure = false
     var sentBytes: UInt64 = 0
     var totalBytes: UInt64 = 0
@@ -27,12 +28,6 @@ final class TransferModel {
     var remoteID = ""
     private var polling = false
 
-    func selectFile() {
-        let panel = NSOpenPanel()
-        panel.allowedContentTypes = [.png, .jpeg, .pdf]
-        panel.allowsMultipleSelection = false
-        if panel.runModal() == .OK, let url = panel.url { select(url) }
-    }
     func select(_ url: URL) {
         guard !busy else { return }
         file = nil; preview = nil; kind = ""; failure = false

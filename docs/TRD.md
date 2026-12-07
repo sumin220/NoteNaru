@@ -13,7 +13,7 @@
 ## 구현 구조
 
 - `core`: Rust Cargo 라이브러리. 인증 암호화, SHA-256, 파일 종류 검사, 직접 TCP 전송·수신, 영속 대기 상태, 중복 방지. UniFFI로 Swift/Kotlin 바인딩을 생성한다.
-- `macos`: SwiftUI WindowGroup 및 MenuBarExtra, AppKit NSOpenPanel, PNG/JPEG/PDF 미리보기, 연결 상태·전송·준비 상태. 키는 Keychain에 저장한다.
+- `macos`: SwiftUI 단일 Window 및 MenuBarExtra, 전송 창에 연결한 fileImporter, PNG/JPEG/PDF 미리보기, 연결 상태·전송·준비 상태. 키는 Keychain에 저장한다. 메뉴바는 전송 창·파일 선택·연결 설정의 진입점이며, Finder로 전환할 때 사라지는 팝업에 드롭 대상이나 모달을 두지 않는다. 창을 다시 열어도 같은 전송 모델을 사용한다.
 - `android`: Kotlin/Compose 설정 화면, MediaStore 수신 게시, AccessibilityService의 1회 삽입 오버레이. 사진·PDF를 단일 앱·단일 대기열로 처리한다.
 - `scripts`: 바인딩·네이티브 빌드, 테스트, 증거 검증. 생성물·실기기 증거는 이 프로젝트 안에 둔다.
 

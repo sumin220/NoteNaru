@@ -24,12 +24,49 @@ struct NoteNaruApp: App {
         }
     }
     var body: some Scene {
-        WindowGroup("NoteNaru") { TransferView(model: model) }.defaultSize(width: 460, height: 620).windowResizability(.contentSize)
-        MenuBarExtra("NoteNaru", systemImage: "paperplane") { TransferView(model: model) }.menuBarExtraStyle(.window)
+        // A menu-bar popover disappears when Finder becomes active. Keep the
+        // drop target and all modal presentations in one ordinary app window.
+        Window("NoteNaru", id: "transfer") { TransferView(model: model) }
+            .defaultSize(width: 460, height: 620).windowResizability(.contentSize)
+            .commands { CommandGroup(replacing: .newItem) { TransferActions(model: model) } }
+        MenuBarExtra("NoteNaru", systemImage: "paperplane") { TransferMenu(model: model) }
+    }
+}
+struct TransferMenu: View {
+    @Bindable var model: TransferModel
+
+    var body: some View {
+        Label(model.connected ? "태블릿 연결됨" : "태블릿 연결 대기", systemImage: model.connected ? "checkmark.circle" : "wifi")
+        Divider()
+        TransferActions(model: model)
+        Divider()
+        Button("NoteNaru 종료") { NSApp.terminate(nil) }
+    }
+}
+struct TransferActions: View {
+    @Environment(\.openWindow) private var openWindow
+    @Bindable var model: TransferModel
+
+    var body: some View {
+        Button("전송 창 열기") { showTransferWindow() }
+        Button("파일 선택…") {
+            showTransferWindow()
+            model.showFilePicker = true
+        }.keyboardShortcut("o").disabled(model.busy || model.showConnection)
+        Button("연결 설정…") {
+            showTransferWindow()
+            model.showConnection = true
+        }.disabled(model.busy || model.showFilePicker)
+    }
+
+    private func showTransferWindow() {
+        openWindow(id: "transfer")
+        NSApp.activate()
     }
 }
 struct TransferView: View {
     @Bindable var model: TransferModel
+    @State private var isDropTargeted = false
     var body: some View {
         VStack(alignment: .leading, spacing: 22) {
             HStack {
@@ -45,6 +82,7 @@ struct TransferView: View {
                     .foregroundStyle(model.connected ? .green : .secondary)
                 Spacer()
                 Button("연결 설정") { model.showConnection = true }.buttonStyle(.link)
+                    .disabled(model.busy || model.showFilePicker)
             }.font(.subheadline)
             VStack(spacing: 14) {
                 if let preview = model.preview {
@@ -55,10 +93,13 @@ struct TransferView: View {
                 if let file = model.file {
                     Text(file.lastPathComponent).font(.headline).lineLimit(2)
                     Text(model.kind).foregroundStyle(.secondary)
-                } else { Text("사진 한 장 또는 원본 PDF").font(.headline); Text("여기로 파일을 놓아도 됩니다").foregroundStyle(.secondary) }
-                Button(model.file == nil ? "파일 선택…" : "다른 파일 선택…") { model.selectFile() }.disabled(model.busy)
+                } else { Text("사진 한 장 또는 원본 PDF").font(.headline) }
+                Button(model.file == nil ? "파일 선택…" : "다른 파일 선택…") { model.showFilePicker = true }.disabled(model.busy)
+                Text("Finder에서 사진·PDF를 이곳으로 끌어다 놓으세요")
+                    .font(.caption).foregroundStyle(.secondary)
             }.frame(maxWidth: .infinity).padding(20).background(.quaternary.opacity(0.4), in: RoundedRectangle(cornerRadius: 14))
-                .onDrop(of: [.fileURL], isTargeted: nil) { providers in
+                .overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(isDropTargeted ? Color.accentColor : .clear, lineWidth: 2) }
+                .onDrop(of: [.fileURL], isTargeted: $isDropTargeted) { providers in
                     guard let provider = providers.first, !model.busy else { return false }
                     _ = provider.loadObject(ofClass: URL.self) { url, _ in if let url { Task { @MainActor in model.select(url) } } }
                     return true
@@ -89,6 +130,16 @@ struct TransferView: View {
         }.padding(28).frame(width: 460)
             .animation(.easeInOut(duration: 0.18), value: model.status)
             .animation(.easeInOut(duration: 0.18), value: model.busy)
+            .fileImporter(isPresented: $model.showFilePicker, allowedContentTypes: [.png, .jpeg, .pdf]) { result in
+                switch result {
+                case .success(let url): model.select(url)
+                case .failure(let error):
+                    if (error as NSError).code != NSUserCancelledError {
+                        model.failure = true
+                        model.status = "파일 선택 창을 열지 못했습니다. 다시 시도하거나 Finder에서 파일을 끌어다 놓으세요."
+                    }
+                }
+            }
             .sheet(isPresented: $model.showConnection) { ConnectionView(model: model) }
             .task { while !Task.isCancelled { await model.refresh(); try? await Task.sleep(for: .seconds(2)) } }
     }
