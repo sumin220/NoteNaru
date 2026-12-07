@@ -53,6 +53,6 @@ PDF 오버레이와 Mac 설명에서 기본 가져오기 위치 및 배경 표�
 
 ## 빌드와 검증
 
-`scripts/env.sh`가 프로젝트 내부 Rust 도구체인과 Java 17/Android SDK를 선택한다. `bash scripts/build.sh`가 UniFFI 생성, Mac/Android arm64 코어, SwiftUI 앱의 개인용 ad-hoc 서명 검사, Android APK 조립을 순서대로 실행한다. `bash scripts/test.sh`가 Rust·Kotlin·Swift 바인딩·파일 검증·TransferModel 회귀·런타임 참조·문서 검사를 수행한다. `.ouroboros/mechanical.toml`도 이 진입점을 사용해 bare cargo의 PATH 실패를 피한다. macOS 빌드는 전체 Xcode의 SDK를 명시하여 macOS14 이상 대상으로 컴파일한다. 이는 OS 설정을 변경하지 않는다.
+`scripts/env.sh`가 프로젝트 내부 Rust 도구체인과 Java 17/Android SDK를 선택한다. `make build`는 `scripts/build.sh`로 UniFFI 생성, Mac/Android arm64 코어, SwiftUI 앱의 개인용 ad-hoc 서명 검사, Android APK 조립을 순서대로 실행한다. `make test`는 `scripts/test.sh`로 Rust·Kotlin·Swift 바인딩·파일 검증·TransferModel 회귀·런타임 참조·문서 검사를 수행한다. `.ouroboros/mechanical.toml`도 이 Make 진입점을 사용한다. 평가기의 명령 허용 목록을 바꾸지 않고 실제 프로젝트 타깃을 사용하며, bare cargo의 PATH 실패를 피한다. macOS 빌드는 전체 Xcode의 SDK를 명시하여 macOS14 이상 대상으로 컴파일한다. 이는 OS 설정을 변경하지 않는다.
 
 최종 검증은 사진·원본 PDF 각각 같은 기존 시험 노트, 식별 가능한 중간 쪽, 전체 기존 내용 전후 대조, 원본 PDF 순서, USB 분리, 실제 Wi-Fi, 실제 사용자의 삽입 1회와 자연스러움 평가를 필요로 한다. ADB는 설치·진단·화면 기록에만 쓴다. `docs/evidence/`에 실행 시점과 성공·실패·미실행을 구분해 남긴다.

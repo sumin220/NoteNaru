@@ -77,8 +77,8 @@ Mac에서 사진 또는 PDF를 선택하거나 창에 놓고 **태블릿으로 �
 git clone https://github.com/sumin220/NoteNaru.git
 cd NoteNaru
 bash scripts/bootstrap.sh
-bash scripts/build.sh
-bash scripts/test.sh
+make build
+make test
 ```
 
 `bootstrap.sh`는 공식 배포처에서 프로젝트 내부 `.tools/`에 Rust와 Gradle 8.11.1을 준비하며 Gradle 다운로드 체크섬을 검사합니다. Android SDK 경로는 기본적으로 `$HOME/Library/Android/sdk`입니다. 필요한 SDK 패키지는 Android Studio의 SDK Manager에서 설치합니다.
