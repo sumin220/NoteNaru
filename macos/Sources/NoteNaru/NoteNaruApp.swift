@@ -75,9 +75,14 @@ struct TransferView: View {
                     Text("삽입을 시도했다면 노트의 실제 결과부터 확인하세요. 해제는 삽입을 취소하거나 되돌리지 않습니다.").font(.caption)
                     Button("결과 확인 · 이전 전송 해제") { Task { await model.resolve() } }.disabled(model.busy)
                 }
-                Button { Task { await model.send() } } label: { Text(model.canResolve ? "이전 전송 해제 후 보내기" : model.failure ? "전송 재시도" : "태블릿으로 보내기").frame(maxWidth: .infinity) }
+                if model.canCancelPending {
+                    Button("대기 파일 취소") { Task { await model.resolve() } }.font(.caption).disabled(model.busy)
+                }
+                Button { Task { await model.send() } } label: {
+                    Text(model.remoteState == "ready" ? "전송 완료 · 갤탭에서 삽입 대기" : ["received", "preparing"].contains(model.remoteState) ? "전송 완료 · 갤탭에서 준비 중" : model.remoteState == "inserting" ? "삼성노트에 삽입 중" : model.canResolve ? "결과 확인 필요" : model.failure ? "전송 재시도" : "태블릿으로 보내기").frame(maxWidth: .infinity)
+                }
                     .buttonStyle(.borderedProminent).controlSize(.large)
-                    .disabled(model.file == nil || model.busy || model.address.isEmpty || model.pairingKey.count != 64 || !model.sentID.isEmpty || model.canResolve)
+                    .disabled(model.file == nil || model.busy || model.address.isEmpty || model.pairingKey.count != 64 || !model.sentID.isEmpty || model.canResolve || model.canCancelPending || ["preparing", "inserting"].contains(model.remoteState))
             }
             Text("같은 Wi-Fi · 직접 암호화 전송\n사진은 현재 쪽에, PDF는 삼성노트 기본 가져오기 위치에 추가합니다.")
                 .font(.caption).foregroundStyle(.secondary)

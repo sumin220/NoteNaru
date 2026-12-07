@@ -8,7 +8,7 @@ class InsertPlan(val fileName: String, val pdf: Boolean) {
             !isEditor || (window == this.window && (this.anchor == null || anchor == this.anchor))
     }
     data class Node(val id: String = "", val text: String = "", val enabled: Boolean = true, val identity: String = "")
-    enum class Stage { IDLE, MENU, SOURCE, PICKER, CONFIRM, RETURN, REVIEW, STOPPED }
+    enum class Stage { IDLE, MENU, SOURCE, PICKER, CONFIRM, RETURN, PHOTO_MODE, PHOTO_VERIFY, REVIEW, STOPPED }
     var stage = Stage.IDLE; private set
     var title = ""; private set
     var failure = ""; private set
@@ -25,7 +25,7 @@ class InsertPlan(val fileName: String, val pdf: Boolean) {
         stage = Stage.MENU; deadline = now + 120_000
         return true
     }
-    fun next(pkg: String, nodes: List<Node>, now: Long): String {
+    fun next(pkg: String, nodes: List<Node>, now: Long, photoControls: List<Node> = emptyList()): String {
         if (stage in listOf(Stage.IDLE, Stage.REVIEW, Stage.STOPPED)) return ""
         if (now > deadline) return stop("삽입 대기 시간 초과. 중복 방지를 위해 재시도하지 않습니다")
         if (pkg.isEmpty()) return ""
@@ -52,17 +52,38 @@ class InsertPlan(val fileName: String, val pdf: Boolean) {
             }
             Stage.CONFIRM -> {
                 if (pkg == FILES && uniqueId(nodes, "$FILES:id/menu_done") != null) { stage = Stage.RETURN; return "done" }
-                if (pkg == NOTES && editor(nodes)) { stage = Stage.REVIEW; return "review" }
+                if (pkg == NOTES && editor(nodes)) return returned()
             }
-            Stage.RETURN -> if (pkg == NOTES && editor(nodes)) { stage = Stage.REVIEW; return "review" }
+            Stage.RETURN -> if (pkg == NOTES && editor(nodes)) return returned()
+            Stage.PHOTO_MODE, Stage.PHOTO_VERIFY -> if (pkg == NOTES && editor(nodes)) {
+                // The opposite action proves that the newly selected photo is free
+                // to move. Never select another image or toggle back to inline mode.
+                val controls = photoControls.filter { it.id == PHOTO_MODE_CONTROL }
+                if (controls.size == 1 && uniqueLabel(controls, listOf("텍스트와 함께 이동", "Move with text")) != null) {
+                    stage = Stage.REVIEW; return "review"
+                }
+                // The native action can close its toolbar. This is only a
+                // return-for-review signal, never proof of visual placement.
+                if (stage == Stage.PHOTO_VERIFY && controls.isEmpty()) {
+                    stage = Stage.REVIEW; return "review"
+                }
+                if (stage == Stage.PHOTO_MODE && controls.size == 1 && uniqueLabel(controls, listOf("자유롭게 이동", "Move freely")) != null) {
+                    stage = Stage.PHOTO_VERIFY; return "free_move"
+                }
+            }
             else -> Unit
         }
         return ""
+    }
+    private fun returned(): String {
+        stage = if (pdf) Stage.REVIEW else Stage.PHOTO_MODE
+        return if (pdf) "review" else ""
     }
     fun stop(reason: String): String { failure = reason; stage = Stage.STOPPED; return "stop" }
     companion object {
         const val NOTES = "com.samsung.android.app.notes"
         const val FILES = "com.sec.android.app.myfiles"
+        const val PHOTO_MODE_CONTROL = "native_photo_movement_action"
         fun uniqueId(nodes: List<Node>, id: String) = nodes.filter { it.enabled && it.id == id }.singleOrNull()
         fun uniqueLabel(nodes: List<Node>, labels: List<String>) = nodes.filter { it.enabled && it.text in labels }.singleOrNull()
         fun editor(nodes: List<Node>): Boolean {

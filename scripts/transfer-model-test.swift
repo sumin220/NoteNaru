@@ -52,10 +52,10 @@ func sendProgress(transferId: String) -> (sentBytes: UInt64, totalBytes: UInt64)
                 model.totalBytes = 123
                 await model.send()
                 let firstID = model.transferID
-                assert(model.sentID == firstID && model.canResolve)
+                assert(model.sentID == firstID && !model.canResolve && model.canCancelPending && model.remoteState == "ready")
                 Remote.status = Transfer(id: firstID, state: state, accessibilityReady: accessibilityReady)
                 await model.refresh()
-                assert(model.sentID.isEmpty && !model.canResolve && !model.busy)
+                assert(model.sentID.isEmpty && !model.canResolve && !model.canCancelPending && !model.busy)
                 assert(model.transferID != firstID && model.sentBytes == 0)
                 assert(model.file?.path == "/selected-photo.png" && model.kind == "image" && model.totalBytes == 123)
                 let nextID = model.transferID
@@ -65,7 +65,7 @@ func sendProgress(transferId: String) -> (sentBytes: UInt64, totalBytes: UInt64)
                 assert(Remote.sentIDs.count == sendsBeforeRefresh) // No automatic retry.
                 await model.send()
                 assert(Remote.sentIDs.suffix(2) == [firstID, nextID])
-                assert(model.sentID == nextID && model.canResolve)
+                assert(model.sentID == nextID && !model.canResolve && model.canCancelPending)
             }
         }
 
@@ -94,6 +94,31 @@ func sendProgress(transferId: String) -> (sentBytes: UInt64, totalBytes: UInt64)
         await model.resolve()
         assert(!model.failure && model.sentID.isEmpty && !model.canResolve && model.remoteID.isEmpty)
         assert(model.transferID != id && model.file?.path == "/selected.pdf")
+        let pendingModel = TransferModel()
+        pendingModel.address = "test-tablet"
+        pendingModel.pairingKey = String(repeating: "a", count: 64)
+        pendingModel.file = URL(fileURLWithPath: "/pending-photo.png")
+        await pendingModel.send()
+        assert(pendingModel.canCancelPending && !pendingModel.canResolve && !pendingModel.failure)
+        await pendingModel.resolve()
+        assert(!pendingModel.canCancelPending && !pendingModel.canResolve && pendingModel.remoteState.isEmpty)
+        assert(pendingModel.sentID.isEmpty && pendingModel.status.contains("대기 파일을 취소"))
+
+        let reopenedModel = TransferModel()
+        reopenedModel.address = "test-tablet"
+        reopenedModel.pairingKey = String(repeating: "a", count: 64)
+        reopenedModel.file = URL(fileURLWithPath: "/next-photo.png")
+        Remote.status = Transfer(id: "observed-transfer", state: "inserting")
+        await reopenedModel.refresh()
+        assert(reopenedModel.status.contains("삽입 중"))
+        Remote.status = Transfer(id: "observed-transfer", state: "returned_review_required")
+        await reopenedModel.refresh()
+        assert(reopenedModel.status.contains("같은 노트로 돌아왔습니다"))
+        assert(reopenedModel.sentID.isEmpty && !reopenedModel.canResolve)
+        reopenedModel.status = "보낼 준비가 되었습니다"
+        await reopenedModel.refresh()
+        assert(reopenedModel.status == "보낼 준비가 되었습니다")
+
         let pairingModel = TransferModel()
         pairingModel.showConnection = true
         pairingModel.address = "test-tablet"

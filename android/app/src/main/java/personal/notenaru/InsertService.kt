@@ -1,6 +1,9 @@
 package personal.notenaru
 
 import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.GestureDescription
+import android.graphics.Path
+import android.graphics.Rect
 import android.graphics.PixelFormat
 import android.content.res.Configuration
 import android.os.*
@@ -19,6 +22,7 @@ class InsertService : AccessibilityService() {
     private var activeId = ""
     private var publishing = false
     private var editorSession: InsertPlan.EditorSession<AccessibilityNodeInfo>? = null
+    private var editorWindow = -1
     private var overlayDark: Boolean? = null
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
@@ -28,6 +32,9 @@ class InsertService : AccessibilityService() {
         Bridge.initialize(this); Bridge.connected = true
         manager = getSystemService(WINDOW_SERVICE) as WindowManager
         Bridge.event("accessibility_connected", "NoteNaru")
+        // Android can reconnect the same service (including after UIAutomation).
+        // Keep one loop; multiple root traversals can starve UI rendering.
+        handler.removeCallbacks(tick)
         handler.post(tick)
     }
     private val tick = object : Runnable {
@@ -76,10 +83,17 @@ class InsertService : AccessibilityService() {
         layout.addView(Button(this).apply { setTextColor(if (dark) 0xFFFFFFFF.toInt() else 0xFF17202A.toInt()); backgroundTintList = android.content.res.ColorStateList.valueOf(if (dark) 0xFF3A4655.toInt() else 0xFFE1E7EF.toInt()); text = if (pdf) "PDF 삽입" else "사진 삽입"; contentDescription = "NoteNaru 받은 파일 삽입"; setOnClickListener { begin() } })
         manager.addView(layout, WindowManager.LayoutParams(-2, -2, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL, PixelFormat.TRANSLUCENT).apply { gravity = Gravity.END or Gravity.CENTER_VERTICAL })
         overlay = layout; overlayId = t.id
-        layout.alpha = 0f; layout.animate().alpha(1f).setDuration(180).start()
+        // The insertion action must be visible even when background animation
+        // frames are paused or a service has just reconnected.
+        layout.alpha = 1f
         Bridge.event("insert_button_visible", "${t.id}; received_ready -> real display observation required")
+        if (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0) {
+            layout.postDelayed({
+                if (overlay === layout) Bridge.event("insert_overlay_render_state", "${t.id}; alpha=${layout.alpha}; shown=${layout.isShown}; attached=${layout.isAttachedToWindow}; size=${layout.width}x${layout.height}")
+            }, 500)
+        }
     }
-    private fun hide() { overlay?.let { manager.removeView(it) }; overlay = null; overlayId = "" }
+    private fun hide() { overlay?.let { it.animate().cancel(); manager.removeView(it) }; overlay = null; overlayId = "" }
     private fun begin() {
         val r = Bridge.relay ?: return; val t = r.status(); if (t.state != "ready" || plan != null) return
         val root = rootInActiveWindow ?: return
@@ -87,9 +101,10 @@ class InsertService : AccessibilityService() {
         if (!candidate.start(root.packageName?.toString().orEmpty(), nodes(root), SystemClock.elapsedRealtime())) return
         editorSession = InsertPlan.EditorSession(root.windowId,
             root.findAccessibilityNodeInfosByViewId("${InsertPlan.NOTES}:id/composer_fragment_container").singleOrNull()?.let { AccessibilityNodeInfo.obtain(it) })
+        editorWindow = root.windowId
         r.mark(t.id, "inserting", "삼성노트에 삽입 중")
         activeId = t.id; plan = candidate; hide()
-        Bridge.event("user_insert_tap", "${t.id}; note=${candidate.title}; current page retained; no canvas navigation")
+        Bridge.event("user_insert_tap", "${t.id}; note=${candidate.title}; native insertion requested; placement requires visual verification")
         if (!clickId(root, "${InsertPlan.NOTES}:id/action_add")) stop("삽입 메뉴를 열 수 없습니다") else Bridge.event("automated_action", "action_add")
     }
     private fun advance() {
@@ -102,7 +117,13 @@ class InsertService : AccessibilityService() {
                 stop("대상 노트 편집 세션이 변경되었습니다. 같은 제목이어도 삽입을 중단합니다"); return
             }
         }
-        val action = p.next(root?.packageName?.toString().orEmpty(), root?.let { nodes(it) }.orEmpty(), SystemClock.elapsedRealtime())
+        // Samsung's image toolbar lives in a non-active child window. Restrict
+        // inspection to the retained Notes editor and its own popup windows.
+        val photoRoots = if (p.stage in listOf(InsertPlan.Stage.PHOTO_MODE, InsertPlan.Stage.PHOTO_VERIFY)) windows
+            .filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION && it.parent?.id == editorWindow }
+            .mapNotNull { it.root }.filter { it.packageName?.toString() == InsertPlan.NOTES } else emptyList()
+        val photoActions = photoRoots.flatMap { photoModeControls(it) }
+        val action = p.next(root?.packageName?.toString().orEmpty(), root?.let { nodes(it) }.orEmpty(), SystemClock.elapsedRealtime(), photoActions.map { InsertPlan.Node(InsertPlan.PHOTO_MODE_CONTROL, it.second) })
         if (action.isEmpty()) return
         if (action == "stop") { stop(p.failure); return }
         if (action == "review") {
@@ -114,6 +135,7 @@ class InsertService : AccessibilityService() {
         }
         if (root == null) return
         val ok = when (action) {
+            "free_move" -> photoActions.filter { it.second in listOf("자유롭게 이동", "Move freely") }.singleOrNull()?.let { clickPhotoMode(it.first) } == true
             "after_current" -> clickLabel(root, listOf("현재 페이지 뒤", "After current page"))
             "image" -> clickLabel(root, listOf("이미지", "Image"))
             "pdf" -> clickLabel(root, listOf("PDF"))
@@ -125,6 +147,31 @@ class InsertService : AccessibilityService() {
             else -> false
         }
         if (!ok) stop("예상한 컨트롤 없음: $action") else Bridge.event("automated_action", "$activeId; $action")
+    }
+    private fun clickPhotoMode(node: AccessibilityNodeInfo): Boolean {
+        if (click(node)) return true
+        // Samsung's floating toolbar advertises ACTION_CLICK but can reject it.
+        // Tap only the uniquely identified native action, using its live bounds.
+        val bounds = Rect().also { node.getBoundsInScreen(it) }
+        val windowBounds = Rect().also { node.window?.getBoundsInScreen(it) }
+        if (!node.isVisibleToUser || !node.isEnabled || bounds.isEmpty || !windowBounds.contains(bounds)) return false
+        val path = Path().apply { moveTo(bounds.exactCenterX(), bounds.exactCenterY()) }
+        return dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path, 0, 60)).build(), object : GestureResultCallback() {
+            override fun onCancelled(gestureDescription: GestureDescription?) { stop("사진 이동 모드 전환이 취소되었습니다. 자동 재시도하지 않습니다") }
+        }, handler)
+    }
+    private fun photoModeControls(root: AccessibilityNodeInfo): List<Pair<AccessibilityNodeInfo, String>> {
+        val result = mutableListOf<Pair<AccessibilityNodeInfo, String>>()
+        val labels = listOf("자유롭게 이동", "텍스트와 함께 이동", "Move freely", "Move with text")
+        fun visit(n: AccessibilityNodeInfo) {
+            // Samsung exposes the toolbar action on a clickable container's
+            // description; its TextView child can be omitted from service trees.
+            val label = n.contentDescription?.toString().orEmpty()
+            if (n.isVisibleToUser && n.isEnabled && n.isClickable && label in labels) result += n to label
+            for (i in 0 until n.childCount) n.getChild(i)?.let { visit(it) }
+        }
+        visit(root)
+        return result.distinctBy { it.first }
     }
     private fun clickId(root: AccessibilityNodeInfo, id: String) = root.findAccessibilityNodeInfosByViewId(id).filter { it.isVisibleToUser && it.isEnabled }.singleOrNull()?.let { click(it) } ?: false
     private fun clickLabel(root: AccessibilityNodeInfo, labels: List<String>): Boolean {

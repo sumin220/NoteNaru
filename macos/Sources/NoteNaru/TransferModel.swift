@@ -22,6 +22,8 @@ final class TransferModel {
     var sentBytes: UInt64 = 0
     var totalBytes: UInt64 = 0
     var canResolve = false
+    var canCancelPending = false
+    var remoteState = ""
     var remoteID = ""
     private var polling = false
 
@@ -47,13 +49,14 @@ final class TransferModel {
     }
     func resolve() async {
         guard !busy, !remoteID.isEmpty else { return }
+        let cancelPending = canCancelPending
         busy = true
         let a = address, k = pairingKey, id = remoteID
         do {
             _ = try await Task.detached { try resolveRemote(address: a, pairingKey: k, transferId: id) }.value
-            sentID = ""; remoteID = ""; canResolve = false; failure = false
+            sentID = ""; remoteID = ""; canResolve = false; canCancelPending = false; remoteState = ""; failure = false
             transferID = UUID().uuidString; sentBytes = 0
-            status = "이전 전송을 해제했습니다. 파일을 다시 보낼 수 있습니다."
+            status = cancelPending ? "대기 파일을 취소했습니다. 다른 파일을 보낼 수 있습니다." : "이전 전송을 해제했습니다. 파일을 다시 보낼 수 있습니다."
         } catch { failure = true; status = "전송 해제 실패: \(error)" }
         busy = false
     }
@@ -105,14 +108,17 @@ final class TransferModel {
         do {
             let t = try await Task.detached { try remoteStatus(address: a, pairingKey: k) }.value
             connected = true
+            let observedAttemptEnded = remoteID == t.id && ["received", "preparing", "ready", "inserting"].contains(remoteState) && ["resolved", "display_confirmed_by_user", "returned_review_required"].contains(t.state)
             remoteID = t.id
-            canResolve = !t.id.isEmpty && ["received", "ready", "failed_review_required", "interrupted_review_required"].contains(t.state)
+            remoteState = t.state
+            canResolve = !t.id.isEmpty && ["failed_review_required", "interrupted_review_required"].contains(t.state)
+            canCancelPending = !t.id.isEmpty && ["received", "ready"].contains(t.state)
             let attemptFinished = t.id == sentID && !sentID.isEmpty && ["resolved", "display_confirmed_by_user", "returned_review_required"].contains(t.state)
             if !t.accessibilityReady && !attemptFinished {
                 status = "태블릿 NoteNaru → 접근성 설정 열기 → NoteNaru 삽입을 켜세요. 수신한 파일은 유지됩니다."
                 return
             }
-            if attemptFinished || canResolve || ["preparing", "inserting"].contains(t.state) || (!sentID.isEmpty && t.id == sentID) { apply(t) }
+            if attemptFinished || observedAttemptEnded || canResolve || canCancelPending || ["preparing", "inserting"].contains(t.state) || (!sentID.isEmpty && t.id == sentID) { apply(t) }
             else if file == nil { status = "태블릿 연결됨 · 사진 또는 PDF를 선택하세요" }
         } catch { connected = false; if !sentID.isEmpty { status = "연결이 끊겼습니다. 태블릿 앱과 같은 Wi-Fi를 확인하세요. 전송 상태를 다시 확인합니다." } }
     }
@@ -124,7 +130,9 @@ final class TransferModel {
             sentID = ""; transferID = UUID().uuidString; sentBytes = 0
         }
         remoteID = t.id
-        canResolve = ["received", "ready", "failed_review_required", "interrupted_review_required"].contains(t.state)
+        remoteState = t.state
+        canResolve = ["failed_review_required", "interrupted_review_required"].contains(t.state)
+        canCancelPending = ["received", "ready"].contains(t.state)
         if !t.accessibilityReady && ["received", "ready"].contains(t.state) {
             status = "태블릿 NoteNaru에서 ‘접근성 설정 열기’ → ‘NoteNaru 삽입’을 켜세요. 파일은 수신되어 있습니다."
             return

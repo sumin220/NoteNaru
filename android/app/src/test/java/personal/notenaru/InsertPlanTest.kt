@@ -23,10 +23,44 @@ class InsertPlanTest {
             assertEquals("file", p.next(f, listOf(label(p.fileName)), 6))
             assertEquals("done", p.next(f, listOf(id("$f:id/menu_done")), 7))
             assertTrue(session.accepts(true, 10, "original-editor"))
-            assertEquals("review", p.next(n, editor(), 8))
-            assertEquals("", p.next(n, editor(), 9))
+            assertEquals(if (pdf) "review" else "", p.next(n, editor(), 8))
+            if (!pdf) {
+                assertEquals("free_move", p.next(n, editor(), 9, listOf(InsertPlan.Node(InsertPlan.PHOTO_MODE_CONTROL, "자유롭게 이동"))))
+                assertEquals("review", p.next(n, editor(), 10, listOf(InsertPlan.Node(InsertPlan.PHOTO_MODE_CONTROL, "텍스트와 함께 이동"))))
+            }
+            assertEquals("", p.next(n, editor(), 11))
             assertFalse(p.start(n, editor(), 10))
         }
+    }
+    private fun returnedPhoto(): InsertPlan {
+        val p = InsertPlan("unique.png", false)
+        assertTrue(p.start(n, editor(), 0))
+        p.next(n, listOf(label("이미지")), 1)
+        p.next(n, listOf(label("내 파일")), 2)
+        p.next(f, listOf(label(p.fileName)), 3)
+        p.next(f, listOf(id("$f:id/menu_done")), 4)
+        assertEquals("", p.next(n, editor(), 5))
+        return p
+    }
+    @Test fun photoRequiresWhitelistedModeControlAndNeverTogglesTwice() {
+        val p = returnedPhoto()
+        val free = InsertPlan.Node(InsertPlan.PHOTO_MODE_CONTROL, "자유롭게 이동")
+        assertEquals("", p.next(n, editor(), 6, listOf(label("자유롭게 이동"))))
+        assertEquals("", p.next(n, editor(), 7, listOf(free, free)))
+        assertEquals("", p.next(n, editor(), 7, listOf(free, InsertPlan.Node(InsertPlan.PHOTO_MODE_CONTROL, "텍스트와 함께 이동"))))
+        assertEquals("free_move", p.next(n, editor(), 8, listOf(free)))
+        assertEquals("", p.next(n, editor(), 9, listOf(free)))
+        assertEquals("stop", p.next(n, editor(), 120001))
+    }
+    @Test fun nativeModeActionCanDismissToolbarWithoutReselectingAnyImage() {
+        val p = returnedPhoto()
+        assertEquals("free_move", p.next(n, editor(), 6, listOf(InsertPlan.Node(InsertPlan.PHOTO_MODE_CONTROL, "자유롭게 이동"))))
+        assertEquals("review", p.next(n, editor(), 7))
+        assertEquals("", p.next(n, editor(), 8))
+    }
+    @Test fun alreadyFreePhotoNeedsNoToggle() {
+        val p = returnedPhoto()
+        assertEquals("review", p.next(n, editor(), 6, listOf(InsertPlan.Node(InsertPlan.PHOTO_MODE_CONTROL, "Move with text"))))
     }
     @Test fun changedEditorWindowOrAnchorIsRejectedEvenWithTheSameTitle() {
         val session = InsertPlan.EditorSession(10, "original-editor")
