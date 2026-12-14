@@ -30,6 +30,7 @@ Local preparation (review alongside actual command results):
 - [x] Prominent in-app accessibility disclosure and affirmative agreement before setup, manual OS permission toggle, discoverable offline privacy-policy draft.
 - [x] Source/data/SDK audit, Korean policy, listing and reviewer drafts; original icon/feature graphics and actual setup UI screenshots with provenance.
 - [ ] Owner verifies secure key backup. No automatic backup or key deletion.
+- [ ] The 2026-12-14 Mac clipboard-input update is documented separately in [clipboard validation](../refinements/20261214-clipboard-image.md). Incorporate its explicit clipboard access, bounded temporary PNG storage and cleanup into the final public/embedded privacy policy and Data Safety review before submission. The 2026-12-07 Android release package and screenshot provenance below remain their earlier preparation snapshot; this Mac feature does not constitute a newly approved Play release.
 - [ ] Fresh candidate Samsung Notes photo/current-page/free-movement + native PDF append regression and accessibility consent QA on supported physical device. Prior baseline insertion evidence is not a fresh release test.
 - [ ] 16 KB runtime proof as above; artifact checks cover alignment, not all runtime behavior.
 

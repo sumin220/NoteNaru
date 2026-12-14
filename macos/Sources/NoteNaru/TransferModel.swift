@@ -27,21 +27,54 @@ final class TransferModel {
     var remoteState = ""
     var remoteID = ""
     private var polling = false
+    private var staging: ClipboardStaging?
+    private var stagedFile: URL?
+    var sourceLabel: String { stagedFile == file && file != nil ? "클립보드 사진" : file?.lastPathComponent ?? "" }
+    var selectionLocked: Bool {
+        busy || !sentID.isEmpty || canResolve || canCancelPending || ["received", "ready", "preparing", "inserting"].contains(remoteState)
+    }
+    var canChangeSelection: Bool { !selectionLocked && !showConnection && !showFilePicker }
+
+    func pasteImage(from board: NSPasteboard) {
+        guard canChangeSelection else { return }
+        do {
+            let data = try ClipboardImage.png(from: board)
+            if staging == nil { staging = try ClipboardStaging() }
+            guard let staging else { return }
+            let url = try staging.stage(data)
+            do { try replaceSelection(url, staged: true) }
+            catch { staging.remove(url); throw error }
+        } catch {
+            failure = true
+            status = (error as? ClipboardImage.InputError)?.message ?? "사진을 임시 저장하지 못했습니다. 저장 공간을 확인하고 다시 붙여넣으세요."
+        }
+    }
+    func clearSelection() {
+        guard canChangeSelection else { return }
+        staging?.remove(stagedFile); stagedFile = nil
+        file = nil; preview = nil; kind = ""; totalBytes = 0; sentBytes = 0
+        failure = false; status = "사진 또는 PDF를 선택하거나 클립보드 사진을 붙여넣으세요"
+    }
+    private func replaceSelection(_ url: URL, staged: Bool) throws {
+        let selection = try SelectedFile.load(url)
+        let previous = stagedFile
+        kind = selection.kind; preview = selection.preview; file = url
+        stagedFile = staged ? url : nil
+        totalBytes = selection.bytes; sentBytes = 0; failure = false
+        transferID = UUID().uuidString; sentID = ""
+        status = "보낼 준비가 되었습니다"
+        staging?.remove(previous)
+    }
 
     func select(_ url: URL) {
-        guard !busy else { return }
-        file = nil; preview = nil; kind = ""; failure = false
-        transferID = UUID().uuidString; sentID = ""; sentBytes = 0; totalBytes = 0
-        do {
-            let selection = try SelectedFile.load(url)
-            kind = selection.kind; preview = selection.preview
-            file = url; totalBytes = selection.bytes
-            status = "보낼 준비가 되었습니다"
-        } catch {
+        guard !selectionLocked else { return }
+        do { try replaceSelection(url, staged: false) }
+        catch {
             failure = true
             status = "파일을 열 수 없습니다. 정상적인 PNG·JPEG 사진 또는 잠기지 않은 원본 PDF를 선택하세요."
         }
     }
+
     func resolve() async {
         guard !busy, !remoteID.isEmpty else { return }
         let cancelPending = canCancelPending
@@ -78,7 +111,7 @@ final class TransferModel {
         if !showConnection { await refresh() }
     }
     func send() async {
-        guard !busy, let file else { return }
+        guard !selectionLocked, let file else { return }
         busy = true; sentBytes = 0; failure = false; status = "암호화해 전송 중…"
         let a = address, k = pairingKey, p = file.path, id = transferID
         let progressTask = Task { @MainActor in

@@ -52,7 +52,7 @@ struct TransferActions: View {
         Button("파일 선택…") {
             showTransferWindow()
             model.showFilePicker = true
-        }.keyboardShortcut("o").disabled(model.busy || model.showConnection)
+        }.keyboardShortcut("o").disabled(model.selectionLocked || model.showConnection)
         Button("연결 설정…") {
             showTransferWindow()
             model.showConnection = true
@@ -102,19 +102,24 @@ struct TransferView: View {
                 } else {
                     Image(systemName: "doc.badge.plus").font(.system(size: 44, weight: .light)).foregroundStyle(.secondary).frame(height: 120)
                 }
-                if let file = model.file {
-                    Text(file.lastPathComponent).font(.headline).lineLimit(2)
+                if model.file != nil {
+                    Text(model.sourceLabel).font(.headline).lineLimit(2)
                     Text("\(model.kind) · \(ByteCountFormatter.string(fromByteCount: Int64(model.totalBytes), countStyle: .file))").font(.subheadline).foregroundStyle(.secondary)
                 } else {
                     Text("사진 한 장 또는 원본 PDF").font(.headline)
                 }
-                Button(model.file == nil ? "파일 선택…" : "다른 파일 선택…") { model.showFilePicker = true }.tint(readableInk).disabled(model.busy)
+                Button(model.file == nil ? "파일 선택…" : "다른 파일 선택…") { model.showFilePicker = true }.tint(readableInk).disabled(model.selectionLocked)
+                Button("클립보드에서 붙여넣기") { model.pasteImage(from: ClipboardPasteboard.explicitPaste()) }
+                    .tint(readableInk).disabled(!model.canChangeSelection)
+                if model.file != nil {
+                    Button("선택 지우기") { model.clearSelection() }.font(.caption).disabled(!model.canChangeSelection)
+                }
                 Text(isDropTargeted ? "여기에 놓아 선택하세요" : "Finder에서 사진·PDF를 이곳으로 끌어다 놓으세요")
                     .font(.caption).foregroundStyle(.secondary)
             }.frame(maxWidth: .infinity).padding(20).background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 12))
                 .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(isDropTargeted ? readableInk : Color.primary.opacity(0.12), style: StrokeStyle(lineWidth: isDropTargeted ? 2 : 1, dash: model.file == nil ? [5, 4] : [])) }
                 .onDrop(of: [.fileURL], isTargeted: $isDropTargeted) { providers in
-                    guard let provider = providers.first, !model.busy else { return false }
+                    guard let provider = providers.first, model.canChangeSelection else { return false }
                     _ = provider.loadObject(ofClass: URL.self) { url, _ in if let url { Task { @MainActor in model.select(url) } } }
                     return true
                 }
@@ -143,7 +148,8 @@ struct TransferView: View {
             }
             Text("같은 Wi-Fi · 직접 암호화 전송\n사진은 현재 쪽에, PDF는 삼성노트 기본 가져오기 위치에 추가합니다.")
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-        }.padding(22).frame(width: 420).fixedSize(horizontal: false, vertical: true).background(Color(nsColor: .windowBackgroundColor))
+        }.background(ClipboardPasteTarget { model.pasteImage(from: ClipboardPasteboard.explicitPaste()) })
+            .padding(22).frame(width: 420).fixedSize(horizontal: false, vertical: true).background(Color(nsColor: .windowBackgroundColor))
             .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: model.status)
             .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: model.busy)
             .fileImporter(isPresented: $model.showFilePicker, allowedContentTypes: [.png, .jpeg, .pdf]) { result in

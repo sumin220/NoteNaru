@@ -89,7 +89,8 @@ private struct NativeCodeEditor: NSViewRepresentable {
     }
 }
 
-private final class CodeEditor: NSTextView {
+final class CodeEditor: NSTextView {
+    var pasteboard: () -> NSPasteboard = ClipboardPasteboard.explicitPaste
     var focusChanged: (() -> Void)?
     override func becomeFirstResponder() -> Bool {
         let result = super.becomeFirstResponder(); focusChanged?(); return result
@@ -122,7 +123,7 @@ private final class CodeEditor: NSTextView {
         didChangeText()
     }
     override func paste(_ sender: Any?) {
-        if let text = NSPasteboard.general.string(forType: .string) { insertText(text, replacementRange: selectedRange()) }
+        if let text = pasteboard().string(forType: .string) { insertText(text, replacementRange: selectedRange()) }
     }
     override func insertNewline(_ sender: Any?) {} // Connecting remains an explicit button action.
     override func insertTab(_ sender: Any?) { window?.selectNextKeyView(sender) }
